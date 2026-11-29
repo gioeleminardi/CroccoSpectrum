@@ -201,9 +201,10 @@ exist, and metadata JSON must already be complete.
 The transfer may append bytes and update timestamps. The downloaded prefix must
 remain unchanged: this mode does not detect edits within that prefix or missing
 regions in preallocated files. Truncation below the opening file size or path
-replacement stops reads. Reopen the original file to include newly downloaded
-samples; sessions retain their snapshot bounds. Ordinary imports use strict
-file-change and frame validation.
+replacement stops reads. Click **Reload partial recording** in the Recording and
+analysis panel (or reopen the original file) to include newly downloaded
+samples; sessions retain their snapshot bounds until reloaded. Ordinary imports
+use strict file-change and frame validation.
 
 </details>
 

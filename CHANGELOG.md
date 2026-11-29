@@ -4,6 +4,12 @@ This file records release history and behavior changes. See
 [Feature status](FEATURE_STATUS.md) for current capabilities and
 [Validation](docs/VALIDATION.md) for test evidence and coverage.
 
+## Unreleased
+
+- Add a **Reload partial recording** button to the Recording and analysis panel
+  when a partial recording is open, reopening the current recording with its
+  interpretation to include newly appended samples and later metadata.
+
 ## 0.8.0 — 2026-10-21 — Spectrum banks and occupied bandwidth
 
 - Add named saved average spectra with visibility, rename/delete controls, colored

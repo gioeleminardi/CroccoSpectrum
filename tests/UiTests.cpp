@@ -692,6 +692,144 @@ class UiTests : public QObject
         QTRY_COMPARE_WITH_TIMEOUT(averages.count(), 1, 5000);
         QCOMPARE(failed.count(), 0);
     }
+    void partialReloadButton()
+    {
+        QTemporaryDir directory;
+        const auto partialPath = directory.filePath("downloading.iq");
+        auto partial = toneRecording(partialPath, {4, 4});
+        partial.allowPartial = true;
+        partial.annotations.push_back({600, 64, "Later burst"});
+        const auto normalPath = directory.filePath("complete.iq");
+        auto normal = toneRecording(normalPath, {4, 4});
+
+        rf::Preferences saved;
+        saved.dsp.fftSize = 256;
+        const auto sessionPath = directory.filePath("partial.rfsession.json");
+        rf::Session session;
+        session.recording = rf::Recording(partial).descriptor();
+        QVERIFY(session.recording.allowPartial);
+        QCOMPARE(session.recording.dataBytes.value_or(0), std::uint64_t{512 * 4});
+        session.dsp.fftSize = 256;
+        session.range = {0, 512};
+        rf::saveSession(sessionPath, session);
+        saved.lastSession = sessionPath;
+        const auto preferences = directory.filePath("preferences.json");
+        rf::savePreferences(preferences, saved);
+
+        rf::MainWindow window(nullptr, preferences);
+        window.show();
+        QSignalSpy errors(&window, &rf::MainWindow::analysisError);
+        auto *reload = window.findChild<QPushButton *>("reloadPartialRecording");
+        auto *averageSelection = window.findChild<QPushButton *>("averageSelection");
+        auto *captureTrace = window.findChild<QPushButton *>("captureSpectrumTrace");
+        auto *bankLegend = window.findChild<QListWidget *>("spectrumBankLegend");
+        auto *bookmarksDock = window.findChild<QDockWidget *>("bookmarksDock");
+        auto *controlsDock = window.findChild<QDockWidget *>("controlsDock");
+        QVERIFY(reload && averageSelection && captureTrace && bankLegend && bookmarksDock &&
+                controlsDock);
+        auto *bookmarksList = bookmarksDock->findChild<QListWidget *>();
+        QVERIFY(bookmarksList);
+
+        // Hidden before any recording is open and for complete recordings.
+        QVERIFY(!reload->isVisible());
+        window.openRecording(normal);
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isBusy() && window.previewResult(), 10000);
+        QVERIFY(!reload->isVisible());
+
+        // Opening a partial recording shows the button and clips future annotations.
+        window.openRecording(partial);
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isBusy() && window.previewResult(), 10000);
+        QVERIFY(reload->isVisible());
+        QCOMPARE(window.selectedRange(), (rf::FrameRange{0, 512}));
+        QCOMPARE(bookmarksList->count(), 0);
+        const auto screenshots = qEnvironmentVariable("RF_TEST_SCREENSHOT_DIR");
+        if (!screenshots.isEmpty()) {
+            QVERIFY(QDir().mkpath(screenshots));
+            QVERIFY(controlsDock->grab().save(screenshots + "/partial-controls-dock.png"));
+        }
+
+        // Capturing an average trace before reload, then appending complete frames plus a
+        // trailing byte and reloading clears stale bank traces, loads the new frames, and
+        // restores annotations that were previously beyond the snapshot end.
+        averageSelection->click();
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isBusy() && captureTrace->isEnabled(), 10000);
+        captureTrace->click();
+        QCOMPARE(bankLegend->count(), 1);
+        {
+            QFile file(partialPath);
+            QVERIFY(file.open(QIODevice::Append));
+            QCOMPARE(file.write(QByteArray::fromHex("00400000").repeated(256) + "x"),
+                     qint64{256 * 4 + 1});
+        }
+        reload->click();
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !window.isBusy() && window.previewResult() && window.selectedRange().end == 768, 10000);
+        QCOMPARE(window.selectedRange(), (rf::FrameRange{0, 768}));
+        QVERIFY(reload->isVisible());
+        QCOMPARE(bankLegend->count(), 0);
+        QVERIFY(!captureTrace->isEnabled());
+        QCOMPARE(bookmarksList->count(), 1);
+        QVERIFY(bookmarksList->item(0)->text().contains("Later burst"));
+        averageSelection->click();
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isBusy() && captureTrace->isEnabled(), 10000);
+        captureTrace->click();
+        QCOMPARE(bankLegend->count(), 1);
+        QCOMPARE(errors.count(), 0);
+
+        // Explicit dataBytes caps on partial imports stay honored across reloads.
+        auto capped = partial;
+        capped.dataBytes = 900 * 4;
+        window.openRecording(capped);
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isBusy() && window.previewResult(), 10000);
+        QCOMPARE(window.selectedRange(), (rf::FrameRange{0, 768}));
+        {
+            QFile file(partialPath);
+            QVERIFY(file.open(QIODevice::Append));
+            QCOMPARE(file.write(QByteArray::fromHex("00400000").repeated(256)), qint64{256 * 4});
+        }
+        reload->click();
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !window.isBusy() && window.previewResult() && window.selectedRange().end == 900, 10000);
+        QCOMPARE(window.selectedRange(), (rf::FrameRange{0, 900}));
+
+        // Reopening a saved partial session keeps its snapshot bounds until reloaded.
+        auto *reopenSession = findAction(window, "Reopen last saved session");
+        QVERIFY(reopenSession);
+        reopenSession->trigger();
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !window.isBusy() && window.previewResult() && window.selectedRange().end == 512, 10000);
+        QVERIFY(reload->isVisible());
+        reload->click();
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !window.isBusy() && window.previewResult() && window.selectedRange().end == 1024,
+            10000);
+        QCOMPARE(window.selectedRange(), (rf::FrameRange{0, 1024}));
+
+        // A failed reload keeps the button available so the user can retry once readable.
+        QVERIFY(QFile::resize(partialPath, 0));
+        reload->click();
+        QTRY_COMPARE_WITH_TIMEOUT(errors.count(), 1, 10000);
+        QVERIFY(!window.isBusy());
+        QVERIFY(reload->isVisible());
+        toneRecording(partialPath, {4, 4});
+        reload->click();
+        QTRY_VERIFY_WITH_TIMEOUT(
+            !window.isBusy() && window.previewResult() && window.selectedRange().end == 512, 10000);
+        QVERIFY(reload->isVisible());
+
+        // Switching back to a complete recording hides the button again.
+        window.openRecording(normal);
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isBusy() && window.previewResult(), 10000);
+        QVERIFY(!reload->isVisible());
+        auto invalidPartial = normal;
+        invalidPartial.import.input = rf::InputFormat::Text;
+        invalidPartial.allowPartial = true;
+        window.openRecording(invalidPartial);
+        QCOMPARE(errors.count(), 2);
+        QVERIFY(!reload->isVisible());
+        if (!screenshots.isEmpty())
+            QVERIFY(controlsDock->grab().save(screenshots + "/normal-controls-dock.png"));
+    }
     void baudlinePalette()
     {
         rf::WaterfallPlot plot;

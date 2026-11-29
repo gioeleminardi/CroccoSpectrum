@@ -19,7 +19,7 @@ and coverage limitations are recorded in [Validation](docs/VALIDATION.md).
 | Signed/unsigned 8/16/24/32/64-bit | Implemented | Packed 24-bit; double analysis precision for 64-bit inputs |
 | IEEE FP16/FP32/FP64 | Implemented | FP16 conversion needs no hardware FP16 support |
 | Large recordings, bounded positional reads | Implemented | No whole-file allocation; 32 MiB maximum read call |
-| Partial / growing recording import | Implemented | Opt-in import checkbox / CLI --partial; complete frames at open; append-only prefix; reopen for more data; sessions retain snapshot bounds |
+| Partial / growing recording import | Implemented | Opt-in import checkbox / CLI --partial; complete frames at open; append-only prefix; GUI reload button for more data; sessions retain snapshot bounds |
 | Positive/fractional sample rates | Implemented | Derived floating arithmetic must remain representable |
 | Default spectrum and waterfall | Implemented | Physical-pixel viewport detail; visible FFT-bin reduction; large views explicitly sampled |
 | Waterfall minimap | Implemented | Progressive exact whole-recording maxima; move/resize viewport independently of analysis range |

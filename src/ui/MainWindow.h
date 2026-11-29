@@ -52,6 +52,7 @@ class MainWindow : public QMainWindow
     void buildMenus();
     void updateRecentFilesMenu();
     void openRecording(RecordingDescriptor descriptor, FrameRange range, const QString &sourcePath);
+    void reloadPartialRecording();
     void showAbout();
     void showKeyboardShortcuts();
     void showPlotControls();
@@ -106,6 +107,7 @@ class MainWindow : public QMainWindow
     QString preferencesPath_;
     QString sessionPath_;
     QString openingPath_;
+    std::optional<RecordingDescriptor> reloadDescriptor_;
     std::optional<Session> restoringSession_;
     std::vector<Annotation> bookmarks_;
     std::shared_ptr<Recording> recording_;
@@ -142,7 +144,7 @@ class MainWindow : public QMainWindow
     QDoubleSpinBox *colorMin_, *colorMax_;
     QLineEdit *start_, *end_;
     QLabel *recordingLabel_, *resolutionLabel_, *coverageLabel_, *cursorLabel_, *averageLabel_;
-    QPushButton *cancel_, *averageWaterfallSelection_;
+    QPushButton *reloadPartial_, *cancel_, *averageWaterfallSelection_;
     QProgressBar *progress_;
     QListWidget *bookmarksList_;
     QTimer *previewTimer_, *saveTimer_;

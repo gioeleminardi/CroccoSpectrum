@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(CroccoSpectrum VERSION 0.8.0 LANGUAGES CXX)
+project(CroccoSpectrum VERSION 0.8.1 LANGUAGES CXX)
 include(cmake/BuildVersion.cmake)
 
 set(CMAKE_CXX_STANDARD 20)

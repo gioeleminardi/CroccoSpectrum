@@ -912,6 +912,14 @@ void MainWindow::buildControls()
     recordingLabel_->setWordWrap(true);
     recordingLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(recordingLabel_);
+    reloadPartial_ = new QPushButton("Reload partial recording", this);
+    reloadPartial_->setObjectName("reloadPartialRecording");
+    reloadPartial_->setToolTip(
+        "Reopen this partial recording with the current interpretation to include newly appended "
+        "samples.");
+    reloadPartial_->hide();
+    layout->addWidget(reloadPartial_);
+    connect(reloadPartial_, &QPushButton::clicked, this, &MainWindow::reloadPartialRecording);
     auto *dspGroup = new QGroupBox("Spectral analysis", this);
     auto *dspForm = new QFormLayout(dspGroup);
     fft_ = new QComboBox(this);
@@ -1073,7 +1081,7 @@ void MainWindow::connectWorker()
                         .arg(descriptor.metadataSource));
                 if (descriptor.allowPartial)
                     recordingLabel_->setText(recordingLabel_->text() +
-                                             "\nPartial snapshot · reopen to load more samples");
+                                             "\nPartial snapshot · reload to load more samples");
                 recordingLabel_->setToolTip(QString::fromUtf8(
                     QJsonDocument(recordingToJson(descriptor)).toJson(QJsonDocument::Indented)));
                 setWindowTitle(QFileInfo(descriptor.path).fileName() + " — CroccoSpectrum");
@@ -1319,12 +1327,29 @@ void MainWindow::openRecording(RecordingDescriptor descriptor, FrameRange range,
         clearMeasurements();
         recording_.reset();
         spectrumBank_->clear();
+        if (descriptor.allowPartial) {
+            // Retain the pre-snapshot descriptor so reloading picks up newly appended
+            // samples and later metadata without inheriting Recording's snapshot clamp.
+            reloadDescriptor_ = descriptor;
+            if (restoringSession_)
+                reloadDescriptor_->dataBytes.reset();
+        } else
+            reloadDescriptor_.reset();
+        reloadPartial_->setVisible(reloadDescriptor_.has_value());
         openingPath_ = QFileInfo(sourcePath).absoluteFilePath();
         generation_ = controller_.open(std::move(descriptor), preferences_.dsp, range);
         setBusy(true, "Opening recording…");
     } catch (const std::exception &error) {
         reportError(QString::fromUtf8(error.what()));
     }
+}
+
+void MainWindow::reloadPartialRecording()
+{
+    if (!reloadDescriptor_)
+        return;
+    restoringSession_.reset();
+    openRecording(*reloadDescriptor_, {}, openingPath_);
 }
 
 void MainWindow::clearMeasurements()
