@@ -4,7 +4,7 @@ This file records release history and behavior changes. See
 [Feature status](FEATURE_STATUS.md) for current capabilities and
 [Validation](docs/VALIDATION.md) for test evidence and coverage.
 
-## Unreleased
+## 0.8.1 — 2026-11-29 — Partial recording reload
 
 - Add a **Reload partial recording** button to the Recording and analysis panel
   when a partial recording is open, reopening the current recording with its
